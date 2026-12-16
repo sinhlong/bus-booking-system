@@ -1,0 +1,26 @@
+/* Shared styles used by every page (added during the midterm fixes) */
+
+/* Error box shown inside a form window, so the message is never hidden behind it */
+.modal-error {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+/* Wide tables scroll inside their box; keep the Actions column visible on the right */
+table th:last-child,
+table td:last-child {
+  position: sticky;
+  right: 0;
+  background: inherit;
+  background-color: #fff;
+  box-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.15);
+}
+
+table thead th:last-child {
+  background-color: #f8fafc;
+}
