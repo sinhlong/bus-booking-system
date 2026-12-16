@@ -5,14 +5,22 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BookingRepository extends JpaRepository<Booking,Integer> {
 
-    boolean existsBySchedule_ScheduleIdAndBookingSeatNo(
-            Integer scheduleId,
-            String bookingSeatNo
-    );
-
-    boolean existsBySchedule_ScheduleIdAndBookingSeatNoAndBookingIdNot(
+    /** Is this seat taken on this trip? Cancelled bookings do not count. */
+    boolean existsBySchedule_ScheduleIdAndBookingSeatNoAndBookingStatusNot(
             Integer scheduleId,
             String bookingSeatNo,
+            String status
+    );
+
+    /** Same check, but ignoring the booking that is being edited. */
+    boolean existsBySchedule_ScheduleIdAndBookingSeatNoAndBookingStatusNotAndBookingIdNot(
+            Integer scheduleId,
+            String bookingSeatNo,
+            String status,
             Integer bookingId
     );
+
+    boolean existsByCustomer_CustomerId(Integer customerId);
+
+    boolean existsBySchedule_ScheduleId(Integer scheduleId);
 }

@@ -2,24 +2,40 @@ package com.busbooking.bus_booking_api.service;
 
 import com.busbooking.bus_booking_api.entity.Booking;
 import com.busbooking.bus_booking_api.entity.Payment;
+import com.busbooking.bus_booking_api.entity.Ticket;
 import com.busbooking.bus_booking_api.repository.BookingRepository;
 import com.busbooking.bus_booking_api.repository.PaymentRepository;
+import com.busbooking.bus_booking_api.repository.TicketRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
+import static com.busbooking.bus_booking_api.exception.ApiErrors.*;
+
+/**
+ * DFD 5.0 Process Payment -> 6.0 Confirm Booking -> 7.0 Generate Ticket.
+ * One payment per booking. To pay the rest of a partial payment, edit the payment.
+ */
 @Service
 public class PaymentService {
 
+    private static final Set<String> METHODS =
+            Set.of("Cash", "ABA", "Wing", "Card", "Bank Transfer", "Online Payment");
+
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
+    private final TicketRepository ticketRepository;
 
     public PaymentService(
             PaymentRepository paymentRepository,
-            BookingRepository bookingRepository
+            BookingRepository bookingRepository,
+            TicketRepository ticketRepository
     ) {
         this.paymentRepository = paymentRepository;
         this.bookingRepository = bookingRepository;
+        this.ticketRepository = ticketRepository;
     }
 
     public List<Payment> getAllPayment() {
@@ -27,113 +43,117 @@ public class PaymentService {
     }
 
     public Payment getPaymentById(Integer id) {
-        return paymentRepository.findById(id).orElse(null);
+        return paymentRepository.findById(id)
+                .orElseThrow(() -> notFound("Payment #" + id + " not found"));
     }
 
-    private boolean setPaymentRelation(Payment payment) {
+    private void processPayment(Payment payment) {
+        require(payment.getBooking() != null && payment.getBooking().getBookingId() != null,
+                "Booking is required");
+        require(!isBlank(payment.getPaymentMethod()) && METHODS.contains(payment.getPaymentMethod()),
+                "Please choose a valid payment method");
 
-        if (payment.getBooking() == null) {
-            return false;
+        Booking booking = bookingRepository.findById(payment.getBooking().getBookingId())
+                .orElseThrow(() -> notFound("Booking not found"));
+
+        if (BookingService.CANCELLED.equalsIgnoreCase(booking.getBookingStatus())) {
+            throw badRequest("This booking is cancelled and cannot be paid");
         }
+        require(booking.getSchedule() != null && booking.getSchedule().getPrice() != null,
+                "Booking does not have a schedule");
 
-        Booking booking = bookingRepository
-                .findById(payment.getBooking().getBookingId())
-                .orElse(null);
+        double totalAmount = booking.getSchedule().getPrice();
+        double paidAmount = payment.getPaymentPaidAmount();
 
-        if (booking == null) {
-            return false;
-        }
+        require(totalAmount > 0, "Invalid ticket price");
+        require(paidAmount >= 0, "Paid amount cannot be negative");
+        require(paidAmount <= totalAmount, "Paid amount cannot be greater than total amount");
 
         payment.setBooking(booking);
-
-        return true;
-    }
-
-    private boolean isValidAmount(double totalAmount, double paidAmount) {
-
-        if (totalAmount <= 0) {
-            return false;
-        }
-
-        if (paidAmount < 0 || paidAmount > totalAmount) {
-            return false;
-        }
-
-        return true;
-    }
-
-    private void setPaymentStatus(
-            Payment payment,
-            double totalAmount,
-            double paidAmount
-    ) {
+        payment.setPaymentTotalAmount(totalAmount);
 
         if (paidAmount == 0) {
             payment.setPaymentStatus("Unpaid");
-
         } else if (paidAmount < totalAmount) {
             payment.setPaymentStatus("Partial");
-
         } else {
             payment.setPaymentStatus("Paid");
         }
     }
 
+    @Transactional
     public Payment createPayment(Payment payment) {
-
-        if (!setPaymentRelation(payment)) {
-            return null;
+        payment.setPaymentId(null);   // the database makes the ID
+        Integer bookingId = payment.getBooking() == null ? null : payment.getBooking().getBookingId();
+        if (bookingId != null && paymentRepository.existsByBooking_BookingId(bookingId)) {
+            throw conflict("Booking #" + bookingId + " already has a payment. Edit that payment to add more money.");
         }
-
-        double totalAmount = payment.getPaymentTotalAmount();
-        double paidAmount = payment.getPaymentPaidAmount();
-
-        if (!isValidAmount(totalAmount, paidAmount)) {
-            return null;
-        }
-
-        setPaymentStatus(payment, totalAmount, paidAmount);
-
-        return paymentRepository.save(payment);
+        processPayment(payment);
+        Payment savedPayment = paymentRepository.save(payment);
+        syncBookingAndTicket(savedPayment);
+        return savedPayment;
     }
 
+    @Transactional
     public Payment updatePayment(Integer id, Payment payment) {
+        Payment existingPayment = getPaymentById(id);
 
-        Payment existingPayment =
-                paymentRepository.findById(id).orElse(null);
-
-        if (existingPayment == null) {
-            return null;
-        }
-
-        double totalAmount = payment.getPaymentTotalAmount();
-        double paidAmount = payment.getPaymentPaidAmount();
-
-        if (!isValidAmount(totalAmount, paidAmount)) {
-            return null;
+        Integer newBookingId = payment.getBooking() == null ? null : payment.getBooking().getBookingId();
+        Integer oldBookingId = existingPayment.getBooking().getBookingId();
+        if (newBookingId != null && !newBookingId.equals(oldBookingId)) {
+            throw badRequest("A payment cannot be moved to another booking");
         }
 
         existingPayment.setPaymentMethod(payment.getPaymentMethod());
-        existingPayment.setPaymentTotalAmount(totalAmount);
-        existingPayment.setPaymentPaidAmount(paidAmount);
+        existingPayment.setPaymentPaidAmount(payment.getPaymentPaidAmount());
+        processPayment(existingPayment);
 
-        setPaymentStatus(
-                existingPayment,
-                totalAmount,
-                paidAmount
-        );
-
-        return paymentRepository.save(existingPayment);
+        Payment savedPayment = paymentRepository.save(existingPayment);
+        syncBookingAndTicket(savedPayment);
+        return savedPayment;
     }
 
-    public boolean deletePaymentById(Integer id) {
+    /** Paid -> booking Confirmed + ticket. Not fully paid -> booking Pending, no ticket. */
+    private void syncBookingAndTicket(Payment payment) {
+        Booking booking = payment.getBooking();
 
-        if (!paymentRepository.existsById(id)) {
-            return false;
+        if ("Paid".equalsIgnoreCase(payment.getPaymentStatus())) {
+            booking.setBookingStatus(BookingService.CONFIRMED);
+            bookingRepository.save(booking);
+            createTicketIfNeeded(booking);
+        } else {
+            booking.setBookingStatus(BookingService.PENDING);
+            bookingRepository.save(booking);
+            ticketRepository.findByBooking_BookingId(booking.getBookingId())
+                    .ifPresent(ticketRepository::delete);
         }
+    }
 
-        paymentRepository.deleteById(id);
+    private void createTicketIfNeeded(Booking booking) {
+        if (ticketRepository.findByBooking_BookingId(booking.getBookingId()).isPresent()) {
+            return;
+        }
+        Ticket ticket = new Ticket();
+        ticket.setBooking(booking);
+        ticket.setTicketNumber("TKT-" + booking.getBookingId());
+        ticket.setTicketQrCode("TICKET-" + booking.getBookingId());
+        ticketRepository.save(ticket);
+    }
 
+    /** Deleting a payment undoes it: booking back to Pending, ticket removed. */
+    @Transactional
+    public boolean deletePaymentById(Integer id) {
+        Payment payment = getPaymentById(id);
+        Booking booking = payment.getBooking();
+
+        ticketRepository.findByBooking_BookingId(booking.getBookingId())
+                .ifPresent(ticketRepository::delete);
+        paymentRepository.delete(payment);
+
+        if (!BookingService.CANCELLED.equalsIgnoreCase(booking.getBookingStatus())) {
+            booking.setBookingStatus(BookingService.PENDING);
+            bookingRepository.save(booking);
+        }
         return true;
     }
 }

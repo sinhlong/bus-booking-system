@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 @Table(name = "booking")
 public class Booking {
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "booking_id")
     private Integer bookingId;
 

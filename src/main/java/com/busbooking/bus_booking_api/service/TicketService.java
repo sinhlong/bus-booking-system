@@ -8,6 +8,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import static com.busbooking.bus_booking_api.exception.ApiErrors.*;
+
+/** Tickets are normally made automatically by PaymentService when a booking is fully paid. */
 @Service
 public class TicketService {
 
@@ -27,65 +30,48 @@ public class TicketService {
     }
 
     public Ticket getTicketById(Integer id) {
-        return ticketRepository.findById(id).orElse(null);
+        return ticketRepository.findById(id)
+                .orElseThrow(() -> notFound("Ticket #" + id + " not found"));
     }
 
-    private boolean setTicketRelation(Ticket ticket) {
-
-        if (ticket.getBooking() == null) {
-            return false;
+    private Booking loadConfirmedBooking(Ticket ticket) {
+        require(ticket.getBooking() != null && ticket.getBooking().getBookingId() != null, "Booking is required");
+        Booking booking = bookingRepository.findById(ticket.getBooking().getBookingId())
+                .orElseThrow(() -> notFound("Booking not found"));
+        if (!BookingService.CONFIRMED.equalsIgnoreCase(booking.getBookingStatus())) {
+            throw badRequest("A ticket can only be issued for a confirmed (fully paid) booking");
         }
-
-        Booking booking = bookingRepository
-                .findById(ticket.getBooking().getBookingId())
-                .orElse(null);
-
-        if (booking == null) {
-            return false;
-        }
-
-        ticket.setBooking(booking);
-
-        return true;
+        return booking;
     }
 
     public Ticket createTicket(Ticket ticket) {
-
-        if (!setTicketRelation(ticket)) {
-            return null;
+        ticket.setTicketId(null);   // the database makes the ID
+        Booking booking = loadConfirmedBooking(ticket);
+        if (ticketRepository.findByBooking_BookingId(booking.getBookingId()).isPresent()) {
+            throw conflict("Booking #" + booking.getBookingId() + " already has a ticket");
         }
-
+        ticket.setBooking(booking);
+        ticket.setTicketNumber("TKT-" + booking.getBookingId());
+        ticket.setTicketQrCode("TICKET-" + booking.getBookingId());
         return ticketRepository.save(ticket);
     }
 
     public Ticket updateTicket(Integer id, Ticket ticket) {
-
-        Ticket existingTicket =
-                ticketRepository.findById(id).orElse(null);
-
-        if (existingTicket == null) {
-            return null;
+        Ticket existingTicket = getTicketById(id);
+        Booking booking = loadConfirmedBooking(ticket);
+        if (!booking.getBookingId().equals(existingTicket.getBooking().getBookingId())) {
+            throw badRequest("A ticket cannot be moved to another booking");
         }
-
-        if (!setTicketRelation(ticket)) {
-            return null;
-        }
-
-        existingTicket.setBooking(ticket.getBooking());
+        require(!isBlank(ticket.getTicketNumber()), "Ticket number is required");
         existingTicket.setTicketNumber(ticket.getTicketNumber());
-        existingTicket.setTicketQrCode(ticket.getTicketQrCode());
-
+        existingTicket.setTicketQrCode(isBlank(ticket.getTicketQrCode())
+                ? existingTicket.getTicketQrCode() : ticket.getTicketQrCode());
         return ticketRepository.save(existingTicket);
     }
 
     public boolean deleteTicketById(Integer id) {
-
-        if (!ticketRepository.existsById(id)) {
-            return false;
-        }
-
+        getTicketById(id);
         ticketRepository.deleteById(id);
-
         return true;
     }
 }
