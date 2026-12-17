@@ -11,16 +11,183 @@
   font-size: 14px;
 }
 
-/* Wide tables scroll inside their box; keep the Actions column visible on the right */
-table th:last-child,
-table td:last-child {
-  position: sticky;
-  right: 0;
-  background: inherit;
-  background-color: #fff;
-  box-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.15);
+/* Friendlier "nothing here yet" row in every list */
+td.empty {
+  padding: 48px 16px !important;
+  text-align: center !important;
+  color: #6b7280 !important;
+  font-size: 15px;
+  background: #fafbff;
 }
 
-table thead th:last-child {
-  background-color: #f8fafc;
+td.empty::before {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+  background: #eef2ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h18M3 12h18M3 17h10'/%3E%3C/svg%3E") center / 22px no-repeat;
+}
+
+/* Form fields never wider than their window (all form windows: .modal, .booking-modal, …) */
+[class*="modal"] select,
+[class*="modal"] textarea,
+[class*="modal"] input:not([type="checkbox"]):not([type="radio"]) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.form-group {
+  min-width: 0;
+}
+
+/* ===================== PHONES (up to 768px wide) ===================== */
+@media (max-width: 768px) {
+  /* No sideways scrolling of the whole table */
+  .table-wrapper,
+  .table-card {
+    overflow-x: visible !important;
+  }
+
+  /* Each table row becomes a card: label on the left, value on the right */
+  .table-wrapper table,
+  .table-card table,
+  .table-wrapper tbody,
+  .table-card tbody,
+  .table-wrapper tr,
+  .table-card tr,
+  .table-wrapper td,
+  .table-card td {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .table-wrapper thead,
+  .table-card thead {
+    display: none;
+  }
+
+  .table-wrapper tbody tr,
+  .table-card tbody tr {
+    margin: 12px;
+    width: auto !important;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+  }
+
+  .table-wrapper tbody td,
+  .table-card tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    text-align: right;
+    white-space: normal !important;
+    font-size: 14px;
+  }
+
+  .table-wrapper tbody td::before,
+  .table-card tbody td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: #6b7280;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  /* first cell = card title */
+  .table-wrapper tbody td:first-child,
+  .table-card tbody td:first-child {
+    background: #f8fafc;
+    font-weight: 700;
+  }
+
+  /* last cell = action buttons, full width at the bottom of the card */
+  .table-wrapper tbody td:last-child,
+  .table-card tbody td:last-child {
+    justify-content: flex-end;
+    border-bottom: 0 !important;
+    background: #fcfcfd;
+  }
+
+  .table-wrapper tbody td:last-child::before,
+  .table-card tbody td:last-child::before {
+    display: none;
+  }
+
+  .table-wrapper tbody td:last-child button,
+  .table-card tbody td:last-child button {
+    min-height: 38px;
+    min-width: 72px;
+  }
+
+  /* the "nothing here" row stays a simple centred message */
+  .table-wrapper tbody td.empty,
+  .table-card tbody td.empty {
+    display: block;
+    text-align: center !important;
+  }
+
+  .table-wrapper tbody td.empty::before,
+  .table-card tbody td.empty::before {
+    display: block;
+    content: '';
+  }
+
+  .table-wrapper tbody tr:has(td.empty),
+  .table-card tbody tr:has(td.empty) {
+    border-style: dashed;
+    box-shadow: none;
+  }
+
+  /* Dashboard: 2 x 2 small number boxes */
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  .stat-card {
+    padding: 14px !important;
+    gap: 10px !important;
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+
+  .stat-icon {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 12px !important;
+  }
+
+  /* Forms: one column, fields fill the width */
+  .form-grid,
+  .booking-form-grid,
+  .bottom-form {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  [class*="modal"] .form-group select,
+  [class*="modal"] .form-group input:not([type="checkbox"]):not([type="radio"]) {
+    width: 100% !important;
+  }
+
+  .modal,
+  .booking-modal,
+  .delete-modal {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    box-sizing: border-box;
+  }
 }

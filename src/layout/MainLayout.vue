@@ -299,12 +299,54 @@ const logout = () => {
 
 @media (max-width: 800px) {
   .nav-container {
-    padding: 8px 16px;
+    padding: 8px 16px 0;
   }
 
-  .page-background,
+  .brand {
+    min-width: 0;
+  }
+
+  .brand-name {
+    font-size: 20px;
+  }
+
+  /* menu = one row you can swipe sideways */
+  .nav-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin: 6px -16px 0;
+    padding: 0 8px;
+  }
+
+  .nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-links a,
+  .nav-disabled {
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 14px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .account-info strong {
+    font-size: 13px;
+  }
+
+  .logout-button {
+    padding: 6px 10px;
+  }
+
+  .page-background {
+    padding: 12px;
+  }
+
   .page-container {
-    padding: 16px;
+    padding: 16px 12px;
   }
 }
 </style>
