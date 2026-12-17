@@ -16,4 +16,5 @@ COPY --from=build /app/target/*.jar app.jar
 # Render tells the app which port to use in $PORT (default 8080 when run locally)
 ENV PORT=8080
 EXPOSE 8080
-CMD ["sh", "-c", "java -Xmx384m -jar app.jar --server.port=${PORT}"]
+# Memory settings sized for Render's free plan (512 MB RAM, 0.1 CPU)
+CMD ["sh", "-c", "java -Xmx280m -Xss512k -XX:MaxMetaspaceSize=140m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar app.jar --server.port=${PORT}"]
