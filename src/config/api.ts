@@ -31,6 +31,15 @@ export async function readApiError(response: Response, fallback: string): Promis
   return fallback
 }
 
+/**
+ * Phone numbers: keep digits only (a "+" is allowed only as the first character, e.g. +855).
+ * Used on the phone boxes so letters cannot be typed or pasted.
+ */
+export function onlyPhoneChars(value: string): string {
+  const v = (value || '').replace(/[^\d+]/g, '')
+  return (v.startsWith('+') ? '+' : '') + v.replace(/\+/g, '').slice(0, 12)
+}
+
 export function isAdmin(): boolean {
   return (localStorage.getItem('role') || '').toUpperCase() === 'ADMIN'
 }

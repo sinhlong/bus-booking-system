@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { API_URL, isAdmin, readApiError } from '@/config/api'
+import { API_URL, isAdmin, onlyPhoneChars, readApiError } from '@/config/api'
 import { computed, onMounted, ref } from 'vue'
 
 const canDelete = isAdmin()
@@ -386,9 +386,18 @@ onMounted(loadDrivers)
               <label>Phone Number</label>
 
               <input
-                v-model="driverForm.driverNumberPhone"
-                type="text"
-                placeholder="Phone number"
+                :value="driverForm.driverNumberPhone"
+                @input="(e) => {
+                  const el = e.target as HTMLInputElement
+                  el.value = onlyPhoneChars(el.value)
+                  driverForm.driverNumberPhone = el.value
+                }"
+                type="tel"
+                inputmode="numeric"
+                maxlength="13"
+                pattern="(\+855|0)?[0-9]{8,10}"
+                title="Numbers only, 8 to 10 digits (e.g. 012345678)"
+                placeholder="e.g. 012345678"
                 required
               />
             </div>
